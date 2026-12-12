@@ -5,6 +5,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -42,10 +43,9 @@ else:
 
 def script():
     """The Python program embedded in the workflow's run step."""
-    text = WORKFLOW.read_text()
-    start = text.index("python3 - <<'PY'\n") + len("python3 - <<'PY'\n")
-    end = text.index("\n          PY\n", start)
-    return textwrap.dedent(text[start:end])
+    match = re.search(r"<<'PY'\n(.*?)\n[ \t]*PY\n", WORKFLOW.read_text(), re.S)
+    assert match, "no <<'PY' heredoc in the workflow"
+    return textwrap.dedent(match.group(1))
 
 
 class AutoMerge(unittest.TestCase):
