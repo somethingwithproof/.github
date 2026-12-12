@@ -1,0 +1,56 @@
+# SPDX-FileCopyrightText: 2026 Thomas Vincent <thomasvincent@gmail.com>
+# SPDX-License-Identifier: MIT
+
+# Reusable: CodeQL analysis for one or more languages. The caller sets the
+# triggers and grants actions read, contents read and security-events write.
+---
+name: CodeQL
+
+"on":
+  workflow_call:
+    inputs:
+      languages:
+        description: JSON array of CodeQL languages, for example '["python"]'.
+        required: true
+        type: string
+      runs-on:
+        description: Runner label; Swift needs macOS.
+        required: false
+        type: string
+        default: ubuntu-latest
+      timeout-minutes:
+        description: Per-language job timeout.
+        required: false
+        type: number
+        default: 30
+
+permissions: {}
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    permissions:
+      actions: read  # CodeQL reads workflow run metadata
+      contents: read  # check out the code
+      security-events: write  # upload results to code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ${{ fromJSON(inputs.languages) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Interpreted languages need no build; compiled ones use autobuild.
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ contains(fromJSON('["python","javascript-typescript","ruby","actions"]'), matrix.language) && 'none' || 'autobuild' }}
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:${{ matrix.language }}
