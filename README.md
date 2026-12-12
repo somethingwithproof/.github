@@ -34,7 +34,7 @@ jobs:
 
 ## CodeQL
 
-Interpreted languages run with `build-mode: none`; compiled ones use
+Interpreted languages and Rust run with `build-mode: none`; other compiled ones use
 autobuild. Pass `runs-on: macos-latest` for Swift.
 
 ```yaml
