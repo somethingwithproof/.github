@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Thomas Vincent <thomasvincent@gmail.com>
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+---
+name: Install Cacti plugin Pest harness
+description: Install the locked harness outside the checkout and return the Pest executable.
+outputs:
+  bin:
+    description: Absolute path to Pest.
+    value: ${{ steps.install.outputs.bin }}
+runs:
+  using: composite
+  steps:
+    - name: Checkout shared CI tooling
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: Cacti/cacti
+        ref: f3ff777992875740e4665fedfe2eff8335f5b894
+        persist-credentials: false
+        path: ci-tools
+        sparse-checkout: |
+          tests/tools/plugin-harness
+
+    - name: Install the locked Pest harness
+      id: install
+      shell: bash
+      run: |
+        set -euo pipefail
+        harness="$RUNNER_TEMP/cacti-plugin-harness"
+        mkdir -p "$harness"
+        cp ci-tools/tests/tools/plugin-harness/composer.json ci-tools/tests/tools/plugin-harness/composer.lock "$harness/"
+        composer --working-dir="$harness" validate --strict
+        composer --working-dir="$harness" install --no-interaction --no-progress --prefer-dist
+        echo "bin=$harness/vendor/bin/pest" >> "$GITHUB_OUTPUT"

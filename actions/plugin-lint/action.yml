@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 Thomas Vincent <thomasvincent@gmail.com>
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+---
+name: Lint Cacti plugin entry points
+description: Lint plugin entry points with PHP 8.0.
+inputs:
+  paths:
+    description: Space-separated PHP paths and glob patterns relative to the checkout.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install PHP 8.0
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      with:
+        php-version: '8.0'
+        coverage: none
+
+    - name: Lint entry points
+      shell: bash
+      env:
+        PHP_PATHS: ${{ inputs.paths }}
+      run: |
+        set -euo pipefail
+        php -v
+        # Expand the caller's globs without evaluating shell commands.
+        shopt -s failglob
+        read -r -a patterns <<< "$PHP_PATHS"
+        (( ${#patterns[@]} > 0 ))
+        for pattern in "${patterns[@]}"; do
+          # shellcheck disable=SC2086
+          for file in $pattern; do
+            php -l "./$file"
+          done
+        done

@@ -56,3 +56,30 @@ jobs:
     with:
       languages: '["python"]'
 ```
+
+## Scorecard
+
+Call `scorecard.yml` from a job with `contents: read`, `actions: read`,
+`security-events: write` and `id-token: write`. Keep the schedule and default
+branch filter in the caller. The job publishes results to OpenSSF and uploads
+SARIF to GitHub.
+
+## Rust analysis
+
+Call `rust-sonar.yml` with `contents: read` and pass only the `SONAR_TOKEN`
+secret. The workflow skips Dependabot and fork pull requests. It runs Clippy
+and collects workspace coverage with the committed Cargo lockfile.
+
+## Cacti plugins
+
+Call `plugin-workflow-lint.yml` to run the plugin's `tests/lint-workflows.sh`
+and `plugin-reuse.yml` to check licensing. Both jobs need `contents: read`.
+
+After checkout, use `actions/plugin-lint` with a space-separated `paths`
+input such as `*.php include/*.php`. Each pattern must match a file.
+The action installs PHP 8.0 for the lint step.
+
+After PHP and Composer setup, use `actions/plugin-pest` with `id: pest`.
+It checks out the pinned Cacti harness in `ci-tools` and installs it under
+the runner's temporary directory. Pass `${{ steps.pest.outputs.bin }}` to
+test steps as the `CACTI_PEST_BIN` environment variable.
