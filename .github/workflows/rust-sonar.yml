@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: 2026 Thomas Vincent <thomasvincent@gmail.com>
+# SPDX-License-Identifier: MIT
+
+---
+name: Rust SonarQube Cloud
+
+"on":
+  workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: true
+
+permissions: {}
+
+jobs:
+  analyze:
+    name: SonarQube Cloud analysis
+    # Dependabot and fork PRs get no secrets, so the scan could not authenticate.
+    if: >-
+      github.actor != 'dependabot[bot]' &&
+      (github.event_name != 'pull_request' ||
+        github.event.pull_request.head.repo.full_name == github.repository)
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Blame and new-code detection need the full history.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          components: clippy, llvm-tools-preview
+
+      - name: Install cargo-llvm-cov
+        env:
+          VERSION: v0.9.1
+          SHA256: b3f68e625481fed9b16444174f3fa5ebcdbde4a1878803a35eabe2dcefcdc41a
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/cargo-llvm-cov.tar.gz"
+          curl --fail --location --silent --show-error --retry 3 \
+            "https://github.com/taiki-e/cargo-llvm-cov/releases/download/${VERSION}/cargo-llvm-cov-x86_64-unknown-linux-gnu.tar.gz" \
+            --output "$archive"
+          echo "${SHA256}  ${archive}" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      # Findings belong in Sonar, not in this job's status; ci.yml enforces
+      # -D warnings.
+      - name: Clippy report
+        run: |
+          if ! cargo clippy --workspace --all-targets --locked --message-format=json > clippy.json; then
+            echo '::warning::cargo clippy exited non-zero; the report may be incomplete.'
+          fi
+
+      - name: Coverage
+        run: cargo llvm-cov --workspace --locked --lcov --output-path lcov.info
+
+      - name: Scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2026 Thomas Vincent <thomasvincent@gmail.com>
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+---
+name: Plugin workflow lint
+
+"on":
+  workflow_call: {}
+
+permissions: {}
+
+jobs:
+  workflow-lint:
+    name: Workflow lint
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - name: Checkout plugin
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Lint the workflows with actionlint and zizmor
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: sh tests/lint-workflows.sh
