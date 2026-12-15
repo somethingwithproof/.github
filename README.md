@@ -10,8 +10,10 @@ updates move the pin.
 
 ## Dependabot auto-merge
 
-Merges open Dependabot pull requests when every check passes and every update
-is a semver patch or minor. A 0.x minor bump counts as major.
+Merges open Dependabot pull requests only when the check command succeeds,
+at least one check reports success, and all other checks succeed, skip, or
+report a neutral result. Every update must be a semver patch or minor.
+A 0.x minor bump counts as major.
 
 ```yaml
 name: Dependabot auto-merge

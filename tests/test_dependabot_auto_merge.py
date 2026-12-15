@@ -33,7 +33,9 @@ if args[:2] == ['pr', 'list']:
         'headRefOid': 'a' * 40, 'isCrossRepository': False,
     }]))
 elif args[:2] == ['pr', 'checks']:
-    print(json.dumps([] if case == 'empty' else [{'state': case}]))
+    states = [] if case == 'empty' else case.split(',')
+    print(json.dumps([{'state': state} for state in states]))
+    sys.exit(int(os.environ['MOCK_CHECK_EXIT']))
 elif args[:2] == ['pr', 'merge']:
     Path(os.environ['MOCK_MERGE_LOG']).write_text(json.dumps(args))
 else:
@@ -49,7 +51,7 @@ def script():
 
 
 class AutoMerge(unittest.TestCase):
-    def run_script(self, case, title):
+    def run_script(self, case, title, check_exit=0):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             gh = folder / "gh"
@@ -60,6 +62,7 @@ class AutoMerge(unittest.TestCase):
                 **os.environ,
                 "PATH": str(folder) + os.pathsep + os.environ["PATH"],
                 "MOCK_CASE": case,
+                "MOCK_CHECK_EXIT": str(check_exit),
                 "MOCK_TITLE": title,
                 "MOCK_MERGE_LOG": str(log),
                 "GITHUB_REPOSITORY": "offline/fixture",
@@ -79,15 +82,25 @@ class AutoMerge(unittest.TestCase):
     def test_merges_only_when_every_check_passes(self):
         title = "build(deps): bump example from 1.2.3 to 1.2.4"
         for case in ["SUCCESS", "PENDING", "FAILURE", "ERROR", "CANCELLED",
-                     "empty"]:
+                     "empty", "SKIPPED", "NEUTRAL", "SKIPPED,NEUTRAL",
+                     "SUCCESS,FAILURE", "SUCCESS,PENDING", "SUCCESS,SKIPPED,NEUTRAL"]:
             with self.subTest(case=case):
                 result, merge = self.run_script(case, title)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                if case == "SUCCESS":
+                if case in ("SUCCESS", "SUCCESS,SKIPPED,NEUTRAL"):
                     index = merge.index("--match-head-commit")
                     self.assertEqual(merge[index + 1], "a" * 40)
                 else:
                     self.assertEqual(merge, [])
+
+    def test_rejects_unsuccessful_check_command_even_with_success_output(self):
+        for code in (1, 8):
+            with self.subTest(code=code):
+                result, merge = self.run_script(
+                    "SUCCESS", "bump example from 1.2.3 to 1.2.4", check_exit=code
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(merge, [])
 
     def test_merges_only_patch_and_minor_bumps(self):
         cases = {
