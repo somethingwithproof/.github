@@ -89,14 +89,13 @@ jobs:
 
           def checks_pass(number):
               proc = gh('pr', 'checks', str(number), '--json', 'state')
-              # 1 and 8 mean failing or pending checks; the states decide.
-              if proc.returncode not in (0, 1, 8):
+              if proc.returncode != 0:
                   return False
               try:
                   states = [c['state'] for c in json.loads(proc.stdout)]
               except (ValueError, KeyError, TypeError):
                   return False
-              return bool(states) and all(s in PASSING for s in states)
+              return 'SUCCESS' in states and all(s in PASSING for s in states)
 
 
           def main():
