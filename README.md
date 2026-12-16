@@ -85,3 +85,35 @@ After PHP and Composer setup, use `actions/plugin-pest` with `id: pest`.
 It checks out the pinned Cacti harness in `ci-tools` and installs it under
 the runner's temporary directory. Pass `${{ steps.pest.outputs.bin }}` to
 test steps as the `CACTI_PEST_BIN` environment variable.
+
+### Community plugin decisions
+
+Keep the seven plugins below in their SomethingWithProof repositories.
+Use the listed slug for the Cacti installation directory and keep each
+plugin's existing PHP namespace, database names and graph identifiers.
+A future rename needs a migration plan for existing installations.
+Cacti maintainers decide whether to adopt a plugin and which name and
+test harness to use upstream. Those decisions remain open.
+
+Use the [shared Pest action](actions/plugin-pest/action.yml) for the
+community builds. Its [pinned Composer lockfile](https://github.com/Cacti/cacti/blob/f3ff777992875740e4665fedfe2eff8335f5b894/tests/tools/plugin-harness/composer.lock)
+keeps the test tools independent of the Cacti version under test.
+Check the PHP 8.2 through 8.5 jobs on both Cacti 1.2.31 and 1.2.x before
+changing the harness. The linked runs show the combinations tested
+for each plugin.
+
+| Installation slug | Name decision | Harness decision | Proposal tracker | Example run |
+|---|---|---|---|---|
+| [`cloud`](https://github.com/somethingwithproof/plugin_cloud) | [#11](https://github.com/somethingwithproof/plugin_cloud/issues/11) | [#12](https://github.com/somethingwithproof/plugin_cloud/issues/12) | [#15](https://github.com/somethingwithproof/plugin_cloud/issues/15) | [CI](https://github.com/somethingwithproof/plugin_cloud/actions/runs/49700600959) |
+| [`fabric`](https://github.com/somethingwithproof/plugin_fabric) | [#10](https://github.com/somethingwithproof/plugin_fabric/issues/10) | [#11](https://github.com/somethingwithproof/plugin_fabric/issues/11) | [#27](https://github.com/somethingwithproof/plugin_fabric/issues/27) | [CI](https://github.com/somethingwithproof/plugin_fabric/actions/runs/49728298106) |
+| [`gpu`](https://github.com/somethingwithproof/plugin_gpu) | [#11](https://github.com/somethingwithproof/plugin_gpu/issues/11) | [#12](https://github.com/somethingwithproof/plugin_gpu/issues/12) | [#28](https://github.com/somethingwithproof/plugin_gpu/issues/28) | [CI](https://github.com/somethingwithproof/plugin_gpu/actions/runs/49715196541) |
+| [`hpcsched`](https://github.com/somethingwithproof/plugin_hpcsched) | [#10](https://github.com/somethingwithproof/plugin_hpcsched/issues/10) | [#11](https://github.com/somethingwithproof/plugin_hpcsched/issues/11) | [#28](https://github.com/somethingwithproof/plugin_hpcsched/issues/28) | [CI](https://github.com/somethingwithproof/plugin_hpcsched/actions/runs/49703147957) |
+| [`pfs`](https://github.com/somethingwithproof/plugin_pfs) | [#9](https://github.com/somethingwithproof/plugin_pfs/issues/9) | [#10](https://github.com/somethingwithproof/plugin_pfs/issues/10) | [#29](https://github.com/somethingwithproof/plugin_pfs/issues/29) | [CI](https://github.com/somethingwithproof/plugin_pfs/actions/runs/49726856224) |
+| [`redfish`](https://github.com/somethingwithproof/plugin_redfish) | [#12](https://github.com/somethingwithproof/plugin_redfish/issues/12) | [#13](https://github.com/somethingwithproof/plugin_redfish/issues/13) | [#43](https://github.com/somethingwithproof/plugin_redfish/issues/43) | [CI](https://github.com/somethingwithproof/plugin_redfish/actions/runs/49730031547) |
+| [`smokeping`](https://github.com/somethingwithproof/plugin_smokeping) | [#11](https://github.com/somethingwithproof/plugin_smokeping/issues/11) | [#12](https://github.com/somethingwithproof/plugin_smokeping/issues/12) | [#13](https://github.com/somethingwithproof/plugin_smokeping/issues/13) | [CI](https://github.com/somethingwithproof/plugin_smokeping/actions/runs/49088232957) |
+
+Run `python3 -m unittest discover -s tests -p test_plugin_pest.py -v`
+from this repository to check the installation step offline. A Composer
+stand-in checks that both manifest files reach the temporary directory.
+The tests also check that a failed validation or install leaves the Pest
+output unset. The hosted jobs exercise the real installation.
