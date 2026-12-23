@@ -19,7 +19,9 @@ GitHub does not start push workflows for merges made with `GITHUB_TOKEN`, so
 the merged commit would otherwise reach the default branch untested. Each
 scheduled run therefore starts any file in `ci-workflows` (default `ci.yml`)
 that has no run for the default branch head. Each one needs a
-`workflow_dispatch` trigger. The job fails until CI starts.
+`workflow_dispatch` trigger. The job fails until CI starts, but it still merges
+pull requests that pass. A run with any outcome counts, so a commit whose CI
+failed or was cancelled is not started again.
 
 Version 2 requires `actions: write` in the caller. A version 1 caller that
 moves its pin without adding the permission fails at startup.
