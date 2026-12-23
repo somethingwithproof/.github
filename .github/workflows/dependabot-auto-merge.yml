@@ -3,13 +3,21 @@
 
 # Reusable: merge open Dependabot pull requests whose checks pass and whose
 # every update is a semver patch or minor (0.x minor bumps count as major).
-# The caller schedules it and grants contents/pull-requests write and
-# checks read; see README.md for the caller.
+# GitHub starts no push workflows for merges made with GITHUB_TOKEN, so every
+# run also starts the caller's CI if the default branch head has none. Checking
+# the head, not this run's merges, recovers from a lost dispatch.
+# The caller schedules it and grants contents, pull-requests and actions write
+# and checks read; see README.md for the caller.
 ---
 name: Dependabot auto-merge
 
 "on":
-  workflow_call: {}
+  workflow_call:
+    inputs:
+      ci-workflows:
+        description: Space-separated workflow files the default branch head must have run.
+        type: string
+        default: ci.yml
 
 permissions: {}
 
@@ -22,11 +30,13 @@ jobs:
       contents: write  # squash-merge and delete the Dependabot branch
       pull-requests: write  # read and merge pull requests
       checks: read  # confirm every check passed
+      actions: write  # start CI for an untested default branch head
     steps:
       - name: Merge Dependabot pull requests with successful checks
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          CI_WORKFLOWS: ${{ inputs.ci-workflows }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -37,6 +47,8 @@ jobs:
           import sys
 
           REPO = os.environ.get('GITHUB_REPOSITORY', '')
+          CI_WORKFLOWS = os.environ.get('CI_WORKFLOWS', '').split()
+          WORKFLOW_FILE = re.compile(r'\w[\w.-]*\.ya?ml')
           PASSING = {'SUCCESS', 'SKIPPED', 'NEUTRAL'}
           VERSION = re.compile(
               r'^v?(\d+)\.(\d+)(?:\.(\d+))?(?:\.\d+)*(?:\+[0-9A-Za-z.\-]+)?$'
@@ -87,6 +99,14 @@ jobs:
               )
 
 
+          def gh_api(path, query):
+              proc = subprocess.run(
+                  ['gh', 'api', path, '--jq', query],
+                  capture_output=True, text=True, check=False,
+              )
+              return proc.stdout.strip() if proc.returncode == 0 else ''
+
+
           def checks_pass(number):
               proc = gh('pr', 'checks', str(number), '--json', 'state')
               if proc.returncode != 0:
@@ -98,7 +118,31 @@ jobs:
               return 'SUCCESS' in states and all(s in PASSING for s in states)
 
 
+          def ensure_ci():
+              """Start each CI workflow that has no run for the default branch head."""
+              head = gh_api(f'repos/{REPO}/commits/HEAD', '.sha')
+              ok = True
+              for name in CI_WORKFLOWS:
+                  count = head and gh_api(
+                      f'repos/{REPO}/actions/workflows/{name}/runs'
+                      f'?head_sha={head}&per_page=1', '.total_count')
+                  if count and count != '0':
+                      continue
+                  # An unreadable count must not pass for a tested commit.
+                  proc = gh('workflow', 'run', name) if count else None
+                  if proc is None or proc.returncode != 0:
+                      reason = proc.stderr if proc else 'could not read its runs'
+                      print(f'{name}: CI did not start: {reason}')
+                      ok = False
+                  else:
+                      print(f'{name}: started for {head}')
+              return ok
+
+
           def main():
+              if not CI_WORKFLOWS or not all(
+                      WORKFLOW_FILE.fullmatch(w) for w in CI_WORKFLOWS):
+                  sys.exit('ci-workflows must name workflow files such as ci.yml')
               proc = gh(
                   'pr', 'list', '--state', 'open', '--author', 'app/dependabot',
                   '--limit', '500',
@@ -130,6 +174,8 @@ jobs:
                       failed = True
                   else:
                       print(f'#{num}: merged')
+              if not ensure_ci():
+                  failed = True
               sys.exit(1 if failed else 0)
 
 
