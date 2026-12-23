@@ -15,6 +15,17 @@ at least one check reports success, and all other checks succeed, skip, or
 report a neutral result. Every update must be a semver patch or minor.
 A 0.x minor bump counts as major.
 
+GitHub does not start push workflows for merges made with `GITHUB_TOKEN`, so
+the merged commit would otherwise reach the default branch untested. Each
+scheduled run therefore starts any file in `ci-workflows` (default `ci.yml`)
+that has no run for the default branch head. Each one needs a
+`workflow_dispatch` trigger. The job fails until CI starts, but it still merges
+pull requests that pass. A run with any outcome counts, so a commit whose CI
+failed or was cancelled is not started again.
+
+Version 2 requires `actions: write` in the caller. A version 1 caller that
+moves its pin without adding the permission fails at startup.
+
 ```yaml
 name: Dependabot auto-merge
 "on":
@@ -31,7 +42,10 @@ jobs:
       contents: write
       pull-requests: write
       checks: read
-    uses: somethingwithproof/.github/.github/workflows/dependabot-auto-merge.yml@<sha> # main
+      actions: write
+    uses: somethingwithproof/.github/.github/workflows/dependabot-auto-merge.yml@<sha> # v2.0.0
+    with:
+      ci-workflows: ci.yml
 ```
 
 ## CodeQL
